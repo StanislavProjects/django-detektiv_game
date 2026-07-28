@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>Select Difficulty</h1>
+    <p>Выберите уровень сложности:</p>
+    <form method="post" action="{% url 'start' %}">
+        {% csrf_token %}
+        {% for key, value in difficulty_levels.items %}
+        <label>
+            <input type="radio" name="Difficulty" value="{{key }}" {% if key == 'medium' %} checked{% endif %}>
+            <div>
+                <b>{{ value.label }} - {{value.question_limit}} вопросов</b>
+                <span>{{ value.style }}</span>
+            </div>
+        </label>
+        {% endfor %}
+        <button type="submit">Начать допрос</button>
+    </form>
+</body>
+</html>

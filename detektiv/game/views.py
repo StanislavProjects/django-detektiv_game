@@ -1,0 +1,104 @@
+from django.shortcuts import render, redirect
+import google.generativeai as genai
+from detektiv.gemini_api_key import GEMINI_API_KEY
+
+genai.configure(api_key=GEMINI_API_KEY)
+
+DIFICULTSY_LEVELS = {
+    'easy': {
+        'label': 'Легкий',
+        'question_limit': 12,
+        'style': 'Ложь почти на поверхности, легко заметить противоречия.',
+        'instructions': 'Придумай алеби с очевидной ложью, которую следователь сможет заметить. Если тебя поймают на противоречии — признайся. Признайся довольно легко, не сопротивляйся долго.'
+    },
+
+    'medium': {
+        'label': 'Средний',
+        'question_limit': 10,
+        'style': 'Ложь скрыта но ее можно заметить при внимательном анализе, требует внимательного анализа.',
+        'instructions': 'Придумай алеби с более сложной ложью, которую следователь может заметить только при внимательном расследовании. Держись уверенно, но не идеально. Если тебя поймают на противоречии — признайся, но делай это с сопротивлением.',
+    },
+
+    'hard': {
+        'label': 'Сложный',
+        'question_limit': 8,
+        'style': 'Подозреваемый ведет себя уверенно и идеально, ложь скрыта глубоко, требует глубокого расследования.',
+        'instructions': 'Придумай алеби с очень сложной ложью, которую следователь может заметить только при глубоком расследовании. Держись уверенно и идеально. Будь спокойным и уверенным, признавайся только если следователь укажет на логические противоречия.',
+    }
+}
+
+SYSTEM_PROMPT_TEMPLATE = '''Ты подозреваемый в краже картины из музея.
+Придумай себе: имя, профессию, алиби с одной СКРЫТОЙ ЛОЖЬЮ.
+{instructions}
+Правила поведения:
+- Веди себя нервно, но отрицай вину
+- Если тебя поймают на противоречии — признайся
+- Если за {question_limit} вопросов не поймают — победа твоя
+Начни с короткого представления себя.'''
+
+def get_model():
+    return genai.GenerativeModel('models/gemini-flash-latest')
+
+def select_difficulty(request):
+    return render(request, 'select_difficulty.html', {'difficulty_levels': DIFICULTSY_LEVELS})
+
+def start_game(request):
+    difficulty = request.POST.get('difficulty', 'medium')
+    if difficulty not in DIFICULTSY_LEVELS:
+        difficulty = 'medium'
+    config = DIFICULTSY_LEVELS[difficulty]
+    SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(
+        instructions=config['instructions'],
+        question_limit=config['question_limit']
+    )
+    model = get_model()
+    chat = model.start_chat(history=[])
+    response = chat.send_message(SYSTEM_PROMPT_TEMPLATE)
+    intro = chat.send_message('Представься следователю.')
+    request.session['history'] = [
+        {'role': 'user', 'parts': [SYSTEM_PROMPT_TEMPLATE]},
+        {'role': 'model', 'parts': [response.text]},
+        {'role': 'user', 'parts': ['Представься следователю.']},
+        {'role': 'user', 'parts': [intro.text]}
+    ]
+    request.session['question_num'] = 0
+    request.session['messages'] = [('Подозреваемый', intro.text)]
+    request.session['finished'] = False
+    return redirect('game')
+
+def game_view(request):
+    if 'history' not in request.session:
+        return redirect('difficulty_selection')
+
+    if request.method == 'POST' and not request.session.get('finished'):
+        question = request.POST.get('question').strip()
+        if question:
+            model = get_model()
+            chat = model.start_chat(history=request.session['history'])
+            response = chat.send_message(question)
+
+            history = request.session['history']
+            history.append({'role': 'user', 'parts': [question]})
+            history.append({'role': 'model', 'parts': [response.text]})
+            request.session['history'] = history
+
+            messages = request.session['messages']
+            messages.append(('Следователь', question))
+            messages.append(('Подозреваемый', response.text))
+            request.session['messages'] = messages
+            request.session['question_num'] += 1
+
+            if request.session['question_num'] >= 10:
+                verdict = chat.send_message('Допрос окончен. Раскрой правду: В чем была ложь? Поймал ли тебя следователь?')
+                messages.append(('Итог', verdict.text))
+                request.session['messages'] = messages
+                request.session['finished'] = True
+
+            request.session.modified = True
+
+    context = {
+        'messages': request.session['messages'],
+        'question_num': request.session['question_num'],
+        'finished': request.session['finished'],
+    }
+    return render(request, 'game.html', context)
