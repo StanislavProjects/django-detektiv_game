@@ -273,11 +273,11 @@
       <p class="eyebrow">Дело №{{ question_num }} — протокол допроса</p>
       <h1>Допрос подозреваемого</h1>
       <div class="tally">
-        {% for i in "1234567890" %}
+        {% for i in question_limit_range %}
         <i{% if forloop.counter <= question_num %} class="lit"{% endif %}></i>
         {% endfor %}
       </div>
-      <p class="tally-label">Вопрос <b>{{ question_num }}</b> из 10</p>
+      <p class="tally-label">Вопрос <b>{{ question_num }}</b> из {{ question_limit }}</p>
     </div>
 
     <div class="transcript">

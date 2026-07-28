@@ -1,6 +1,10 @@
+import re
+
 from django.shortcuts import render, redirect
 import google.generativeai as genai
 from detektiv.gemini_api_key import GEMINI_API_KEY
+
+from .models import GameResult
 
 genai.configure(api_key=GEMINI_API_KEY)
 
@@ -36,11 +40,29 @@ SYSTEM_PROMPT_TEMPLATE = '''Ты подозреваемый в краже кар
 - Если за {question_limit} вопросов не поймают — победа твоя
 Начни с короткого представления себя.'''
 
+VERDICT_PROMPT = (
+    'Допрос окончен. Раскрой правду: в чём была твоя ложь? '
+    'Поймал ли тебя следователь на этой лжи за время допроса? '
+    'Заверши свой ответ отдельной последней строкой строго в одном из двух видов: '
+    '"ВЕРДИКТ: ПОЙМАН" — если следователь раскрыл ложь, '
+    'или "ВЕРДИКТ: НЕ ПОЙМАН" — если не раскрыл.'
+)
+
+
 def get_model():
-    return genai.GenerativeModel('models/gemini-flash-latest')
+    return genai.GenerativeModel('models/gemini-3.1-flash-lite')
+
 
 def select_difficulty(request):
-    return render(request, 'select_difficulty.html', {'difficulty_levels': DIFICULTSY_LEVELS})
+    total_games = GameResult.objects.count()
+    caught_games = GameResult.objects.filter(caught=True).count()
+    context = {
+        'difficulty_levels': DIFICULTSY_LEVELS,
+        'total_games': total_games,
+        'caught_games': caught_games,
+    }
+    return render(request, 'select_difficulty.html', context)
+
 
 def start_game(request):
     difficulty = request.POST.get('difficulty', 'medium')
@@ -53,22 +75,27 @@ def start_game(request):
     )
     model = get_model()
     chat = model.start_chat(history=[])
-    response = chat.send_message(SYSTEM_PROMPT_TEMPLATE)
+    response = chat.send_message(SYSTEM_PROMPT)
     intro = chat.send_message('Представься следователю.')
     request.session['history'] = [
-        {'role': 'user', 'parts': [SYSTEM_PROMPT_TEMPLATE]},
+        {'role': 'user', 'parts': [SYSTEM_PROMPT]},
         {'role': 'model', 'parts': [response.text]},
         {'role': 'user', 'parts': ['Представься следователю.']},
         {'role': 'user', 'parts': [intro.text]}
     ]
+    request.session['difficulty'] = difficulty
+    request.session['question_limit'] = config['question_limit']
     request.session['question_num'] = 0
     request.session['messages'] = [('Подозреваемый', intro.text)]
     request.session['finished'] = False
     return redirect('game')
 
+
 def game_view(request):
     if 'history' not in request.session:
         return redirect('difficulty_selection')
+
+    question_limit = request.session.get('question_limit', 10)
 
     if request.method == 'POST' and not request.session.get('finished'):
         question = request.POST.get('question').strip()
@@ -88,17 +115,36 @@ def game_view(request):
             request.session['messages'] = messages
             request.session['question_num'] += 1
 
-            if request.session['question_num'] >= 10:
-                verdict = chat.send_message('Допрос окончен. Раскрой правду: В чем была ложь? Поймал ли тебя следователь?')
+            if request.session['question_num'] >= question_limit:
+                verdict = chat.send_message(VERDICT_PROMPT)
                 messages.append(('Итог', verdict.text))
                 request.session['messages'] = messages
                 request.session['finished'] = True
+
+                caught = _parse_verdict(verdict.text)
+                GameResult.objects.create(
+                    difficulty=request.session.get('difficulty', 'medium'),
+                    question_limit=question_limit,
+                    questions_asked=request.session['question_num'],
+                    caught=caught,
+                )
 
             request.session.modified = True
 
     context = {
         'messages': request.session['messages'],
         'question_num': request.session['question_num'],
+        'question_limit': question_limit,
+        'question_limit_range': range(question_limit),
         'finished': request.session['finished'],
     }
     return render(request, 'game.html', context)
+
+
+def _parse_verdict(text):
+    """Определяет по ответу модели, поймал ли следователь подозреваемого."""
+    match = re.search(r'ВЕРДИКТ:\s*(НЕ\s+ПОЙМАН|ПОЙМАН)', text.upper())
+    if match:
+        return match.group(1) == 'ПОЙМАН'
+    # запасной вариант, если модель не соблюла формат
+    return 'НЕ ПОЙМАН' not in text.upper() and 'ПОЙМАН' in text.upper()
