@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -267,6 +268,7 @@
 </style>
 </head>
 <body>
+  <audio src="{% static 'game/click.mp3' %}" preload="auto" id="clicksound"></audio>
   <div class="folder">
 
     <div class="case-head">
@@ -282,10 +284,22 @@
 
     <div class="transcript">
       {% for author, text in messages %}
-      <div class="message {% cycle 'msg-a' 'msg-b' %}">
-        <span class="author">{{ author }}</span>
-        <span class="text">{{ text }}</span>
-      </div>
+        {% if author == 'Следователь' %}
+        <div class="message">
+          <span class="author">{{ author }}</span>
+          <span class="text">{{ text }}</span>
+        </div>
+        {% endif %}
+        {% if author == 'Подозреваемый' %}
+        <div class="message">
+          {% if forloop.last %}
+          <span class="author">{{ author }}</span>
+          <span class="type-writer" data-text="{{text}}"></span>
+          {% else %}
+          {{ text }}
+          {% endif %}
+        </div>
+        {% endif %}
       {% endfor %}
     </div>
 
@@ -299,11 +313,31 @@
       {% else %}
       <div class="closed">
         <span class="stamp">Дело закрыто</span>
-        <a class="restart" href="{% url 'start' %}">Начать заново</a>
+        <a class="restart" href="{% url 'difficulty_selection' %}">Начать заново</a>
       </div>
       {% endif %}
     </div>
 
   </div>
+  <script>
+    function play_click(){
+      const sound = document.getElementById('clicksound');
+      sound.currentTime = 0;
+      sound.play()
+    }
+
+    document.querySelectorAll('.type-writer').forEach(function(el){
+      const fulltext = el.dataset.text;
+      let i = 0;
+      const timer = setInterval(function(){
+        el.textContent += fulltext[i];
+        i++;
+        play_click();
+        if(i >= fulltext.length){
+          clearInterval(timer)
+        }
+      })
+    })
+  </script>
 </body>
 </html>

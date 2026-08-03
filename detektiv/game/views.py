@@ -1,10 +1,7 @@
-import re
 
 from django.shortcuts import render, redirect
 import google.generativeai as genai
 from detektiv.gemini_api_key import GEMINI_API_KEY
-
-from .models import GameResult
 
 genai.configure(api_key=GEMINI_API_KEY)
 
@@ -48,7 +45,7 @@ VERDICT_PROMPT = (
     'Поймал ли тебя следователь на этой лжи за время допроса? '
     'Заверши свой ответ отдельной последней строкой строго в одном из двух видов: '
     '"ВЕРДИКТ: ПОЙМАН" — если следователь раскрыл ложь, '
-    'или "ВЕРДИКТ: НЕ ПОЙМАН" — если не раскрыл.'
+    'или "ВЕРДИКТ: НЕ_ПОЙМАН" — если не раскрыл.'
 )
 
 
@@ -57,12 +54,10 @@ def get_model():
 
 
 def select_difficulty(request):
-    total_games = GameResult.objects.count()
-    caught_games = GameResult.objects.filter(caught=True).count()
     context = {
         'difficulty_levels': DIFICULTSY_LEVELS,
-        'total_games': total_games,
-        'caught_games': caught_games,
+        'wins': request.session.get('wins', 0),
+        'losses': request.session.get('losses', 0)
     }
     return render(request, 'select_difficulty.html', context)
 
@@ -120,17 +115,16 @@ def game_view(request):
 
             if request.session['question_num'] >= question_limit:
                 verdict = chat.send_message(VERDICT_PROMPT)
+                verdict_text = verdict.text
+                if 'НЕ_ПОЙМАН' in verdict_text:
+                    request.session['losses'] = request.session.get('losses', 0) + 1
+                    request.session['result'] = 'Поражение'
+                else:
+                    request.session['wins'] = request.session.get('wins', 0) + 1
+                    request.session['result'] = 'Победа'
                 messages.append(('Итог', verdict.text))
                 request.session['messages'] = messages
                 request.session['finished'] = True
-
-                caught = _parse_verdict(verdict.text)
-                GameResult.objects.create(
-                    difficulty=request.session.get('difficulty', 'medium'),
-                    question_limit=question_limit,
-                    questions_asked=request.session['question_num'],
-                    caught=caught,
-                )
 
             request.session.modified = True
 
@@ -138,16 +132,8 @@ def game_view(request):
         'messages': request.session['messages'],
         'question_num': request.session['question_num'],
         'question_limit': question_limit,
-        'question_limit_range': range(question_limit),
+        'result_label': request.session.get('result_label', ''),
         'finished': request.session['finished'],
     }
     return render(request, 'game.html', context)
 
-
-def _parse_verdict(text):
-    """Определяет по ответу модели, поймал ли следователь подозреваемого."""
-    match = re.search(r'ВЕРДИКТ:\s*(НЕ\s+ПОЙМАН|ПОЙМАН)', text.upper())
-    if match:
-        return match.group(1) == 'ПОЙМАН'
-    # запасной вариант, если модель не соблюла формат
-    return 'НЕ ПОЙМАН' not in text.upper() and 'ПОЙМАН' in text.upper()

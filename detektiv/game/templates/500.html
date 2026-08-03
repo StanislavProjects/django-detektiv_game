@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ошибка</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #0a0d12;
+    --panel: #10141b;
+    --panel-border: #1e2530;
+    --text-main: #e8eaee;
+    --text-dim: #7d8796;
+    --alert: #ff4d4f;
+    --alert-glow: rgba(255, 77, 79, 0.35);
+    --amber: #ffb020;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: var(--sans);
+  }
+
+  body{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(255,77,79,0.08), transparent 55%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+  }
+
+  .card{
+    width: 100%;
+    max-width: 560px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.02);
+    animation: rise 0.5s ease-out;
+  }
+
+  @keyframes rise{
+    from{ opacity: 0; transform: translateY(10px); }
+    to{ opacity: 1; transform: translateY(0); }
+  }
+
+  .titlebar{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #0d1117;
+    border-bottom: 1px solid var(--panel-border);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .dots{ display: flex; gap: 6px; }
+  .dot{ width: 9px; height: 9px; border-radius: 50%; background: #2a323f; }
+  .dot.red{ background: var(--alert); }
+
+  .titlebar .path{ margin-left: 4px; letter-spacing: 0.02em; }
+
+  .body-content{ padding: 36px 32px 32px; }
+
+  .status-row{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .status-icon{
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: var(--alert-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 24px var(--alert-glow);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse{
+    0%, 100%{ box-shadow: 0 0 18px var(--alert-glow); }
+    50%{ box-shadow: 0 0 30px var(--alert-glow); }
+  }
+
+  .status-icon svg{ width: 20px; height: 20px; }
+
+  .status-label{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--alert);
+  }
+
+  h2{
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+    margin: 0 0 16px;
+    color: var(--text-main);
+  }
+
+  p{
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-dim);
+    margin: 0 0 12px;
+  }
+
+  p strong{ color: var(--text-main); font-weight: 600; }
+
+  .divider{
+    height: 1px;
+    background: var(--panel-border);
+    margin: 24px 0 20px;
+  }
+
+  .eta{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0d1117;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+  }
+
+  .eta-label{
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .eta-value{
+    font-size: 14px;
+    color: var(--amber);
+    font-weight: 700;
+  }
+
+  .cursor{
+    display: inline-block;
+    width: 8px;
+    height: 16px;
+    background: var(--alert);
+    margin-left: 6px;
+    vertical-align: middle;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink{
+    0%, 49%{ opacity: 1; }
+    50%, 100%{ opacity: 0; }
+  }
+
+  @media (max-width: 480px){
+    .body-content{ padding: 28px 22px 26px; }
+    h2{ font-size: 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .card, .status-icon, .cursor{ animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </div>
+      <span class="path">game/system/error.log</span>
+    </div>
+
+    <div class="body-content">
+      <div class="status-row">
+        <div class="status-icon">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 9v4M12 16.5h.01M10.29 3.86l-8.16 14.14A1.5 1.5 0 0 0 3.42 20.4h17.16a1.5 1.5 0 0 0 1.29-2.4L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z" stroke="#ff4d4f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="status-label">Ошибка обнаружена</span>
+      </div>
+
+      <h2>Возникла ошибка<span class="cursor"></span></h2>
+
+      <p>Если вы попали на эту страницу, значит на одной из страниц игры была обнаружена ошибка.</p>
+      <p>Мы уже фиксируем проблему. Если она не решится в течение указанного времени — сообщите об этом в поддержку игры.</p>
+
+      <div class="divider"></div>
+
+      <div class="eta">
+        <span class="eta-label">ОЖИДАЕМОЕ ВРЕМЯ ИСПРАВЛЕНИЯ</span>
+        <span class="eta-value">до 2 часов</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
