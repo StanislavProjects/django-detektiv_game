@@ -323,7 +323,7 @@
     function play_click(){
       const sound = document.getElementById('clicksound');
       sound.currentTime = 0;
-      sound.play()
+      sound.play();
     }
 
     document.querySelectorAll('.type-writer').forEach(function(el){
@@ -331,12 +331,12 @@
       let i = 0;
       const timer = setInterval(function(){
         el.textContent += fulltext[i];
-        i++;
         play_click();
+        i++;
         if(i >= fulltext.length){
           clearInterval(timer)
         }
-      })
+      }, 40)
     })
   </script>
 </body>
