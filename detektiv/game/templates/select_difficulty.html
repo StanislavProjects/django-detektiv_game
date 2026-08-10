@@ -293,6 +293,24 @@
     <form method="post" action="{% url 'start' %}">
       {% csrf_token %}
       <div class="case-body">
+        <p class="section-label">Преступление</p>
+
+        {% for key, label in crimes.items %}
+        <label class="diff-card">
+          <input type="radio" name="crime" value="{{ key }}" {% if forloop.first %}checked{% endif %}>
+          <div class="diff-card-inner">
+            <span class="diff-mark"></span>
+            <div class="diff-info">
+              <div class="diff-title">
+                <span>{{ label }}</span>
+              </div>
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="case-body" style="border-top:1px solid var(--panel-edge);">
         <p class="section-label">Уровень сложности</p>
 
         {% for key, value in difficulty_levels.items %}

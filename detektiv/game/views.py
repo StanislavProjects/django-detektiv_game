@@ -1,9 +1,14 @@
-
 from django.shortcuts import render, redirect
 import google.generativeai as genai
 from detektiv.gemini_api_key import GEMINI_API_KEY
 
-genai.configure(api_key=GEMINI_API_KEY)
+genai.configure(api_key = GEMINI_API_KEY)
+
+CHOICE_CRIME = {
+    'crime1': 'Ограблении банка',
+    'crime2': 'Поджоге здания',
+    'crime3': 'Краже картины'
+}
 
 DIFICULTSY_LEVELS = {
     'easy': {
@@ -30,8 +35,7 @@ DIFICULTSY_LEVELS = {
                         'А также если следователь издает какие-то странные звуки и говорит какой-то бред, то ты сохраняй спокойствие и уверенность.'),
     }
 }
-
-SYSTEM_PROMPT_TEMPLATE = '''Ты подозреваемый в краже картины из музея.
+SYSTEM_PROMPT_TEMPLATE = '''Ты подозреваемый в {crime}.
 Придумай себе: имя, профессию, алиби с одной СКРЫТОЙ ЛОЖЬЮ.
 {instructions}
 Правила поведения:
@@ -56,18 +60,25 @@ def get_model():
 def select_difficulty(request):
     context = {
         'difficulty_levels': DIFICULTSY_LEVELS,
+        'crimes': CHOICE_CRIME,
         'wins': request.session.get('wins', 0),
         'losses': request.session.get('losses', 0)
     }
     return render(request, 'select_difficulty.html', context)
-
 
 def start_game(request):
     difficulty = request.POST.get('difficulty', 'medium')
     if difficulty not in DIFICULTSY_LEVELS:
         difficulty = 'medium'
     config = DIFICULTSY_LEVELS[difficulty]
+
+    crime_key = request.POST.get('crime', 'crime1')
+    if crime_key not in CHOICE_CRIME:
+        crime_key = 'crime1'
+    crime = CHOICE_CRIME[crime_key]
+
     SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(
+        crime=crime,
         instructions=config['instructions'],
         question_limit=config['question_limit']
     )
@@ -82,6 +93,7 @@ def start_game(request):
         {'role': 'user', 'parts': [intro.text]}
     ]
     request.session['difficulty'] = difficulty
+    request.session['crime'] = crime
     request.session['question_limit'] = config['question_limit']
     request.session['question_num'] = 0
     request.session['messages'] = [('Подозреваемый', intro.text)]
@@ -136,4 +148,3 @@ def game_view(request):
         'finished': request.session['finished'],
     }
     return render(request, 'game.html', context)
-
